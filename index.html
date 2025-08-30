@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Text to Speech App</title>
+  <style>
+    :root{
+      --bg:#0b1020; --panel:#111936; --text:#e6e9f2; --muted:#9aa3b2; --accent:#6d8dff; --accent2:#7ef0c1; --border:#202a45;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,sans-serif;
+      background: radial-gradient(1200px 700px at 80% -10%, #1a2244 10%, transparent 60%) , var(--bg); color:var(--text);
+      min-height:100svh; display:grid; place-items:center; padding:24px;
+    }
+    .app{
+      width:min(980px, 100%); background:linear-gradient(180deg,#0f1630 0%, #0d1430 100%);
+      border:1px solid var(--border); border-radius:20px; box-shadow:0 20px 60px rgba(0,0,0,.5); overflow:hidden;
+    }
+    header{
+      padding:18px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px; background:#0c1228;
+      border-bottom:1px solid var(--border);
+    }
+    .title{font-weight:700; letter-spacing:.3px}
+    .badge{font-size:12px; color:#0b1225; background:linear-gradient(90deg, var(--accent), var(--accent2));
+      padding:6px 10px; border-radius:999px; font-weight:700}
+    .content{display:grid; gap:16px; padding:18px; grid-template-columns: 1fr;}
+    .row{display:grid; gap:12px}
+    textarea{
+      width:100%; min-height:160px; resize:vertical; background:#0f1733; color:var(--text);
+      border:1px solid var(--border); border-radius:14px; padding:14px 14px 44px 14px; line-height:1.5; font-size:15px;
+    }
+    .counter{position:relative; margin-top:-40px; padding:0 12px 8px; text-align:right; color:var(--muted); font-size:12px}
+    .controls, .sliders{display:grid; gap:12px}
+    .controls{
+      grid-template-columns: repeat(12, 1fr);
+    }
+    .controls > *{grid-column: span 12}
+    @media(min-width:720px){
+      .controls > .selects{grid-column: span 8}
+      .controls > .buttons{grid-column: span 4; justify-self:end}
+    }
+    .selects{display:grid; gap:10px}
+    .selects > label{display:grid; gap:6px; font-size:13px; color:var(--muted)}
+    select{
+      appearance:none; background:#0f1733; color:var(--text); border:1px solid var(--border);
+      padding:10px 12px; border-radius:12px; min-width:240px
+    }
+    .buttons{display:flex; flex-wrap:wrap; gap:8px}
+    button{
+      background:#14204a; color:var(--text); border:1px solid var(--border); padding:10px 14px; border-radius:12px;
+      cursor:pointer; font-weight:600; transition:.15s transform ease, .15s background ease;
+    }
+    button:hover{transform:translateY(-1px)}
+    button.primary{background:linear-gradient(90deg, var(--accent), var(--accent2)); color:#0b1225; border:none}
+    button.ghost{background:transparent}
+    .sliders{
+      grid-template-columns: repeat(12, 1fr); align-items:end
+    }
+    .sliders .group{grid-column: span 12; display:grid; gap:6px}
+    @media(min-width:720px){ .sliders .group{grid-column: span 4} }
+    .group label{font-size:13px; color:var(--muted)}
+    input[type="range"]{width:100%}
+    footer{
+      padding:14px 18px; display:flex; justify-content:space-between; align-items:center; gap:12px; color:var(--muted);
+      border-top:1px solid var(--border); background:#0c1228; font-size:12px
+    }
+    kbd{background:#111a36; border:1px solid var(--border); padding:2px 6px; border-radius:6px; font-size:11px; color:var(--text)}
+    .pill{display:inline-flex; align-items:center; gap:6px; padding:6px 10px; background:#0f1733; border:1px solid var(--border); border-radius:999px}
+    .warn{color:#ffd16b}
+    a{color:#b8c6ff}
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="Text to Speech App">
+    <header>
+      <div class="title">🔊 Text to Speech</div>
+      <div class="badge">Web Speech API</div>
+    </header>
+
+    <div class="content">
+      <div class="row">
+        <textarea id="text" placeholder="Type or paste text here...">Hello! This is your Text to Speech app. Pick a voice, adjust rate, pitch and volume, then press Speak.</textarea>
+        <div class="counter"><span id="charCount">0</span> characters • <span id="wordCount">0</span> words</div>
+      </div>
+
+      <div class="controls">
+        <div class="selects">
+          <label>Voice
+            <select id="voiceSelect" aria-label="Voice list">
+              <option>Loading voices…</option>
+            </select>
+          </label>
+          <label>Language (filter voices)
+            <select id="langFilter" aria-label="Language filter">
+              <option value="all" selected>All languages</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="buttons">
+          <button class="primary" id="speakBtn" title="Speak (Ctrl+Enter)">Speak</button>
+          <button id="pauseBtn" class="ghost" title="Pause (Ctrl+P)">Pause</button>
+          <button id="resumeBtn" class="ghost" title="Resume (Ctrl+R)">Resume</button>
+          <button id="stopBtn" class="ghost" title="Stop (Esc)">Stop</button>
+        </div>
+      </div>
+
+      <div class="sliders">
+        <div class="group">
+          <label for="rate">Rate: <strong id="rateVal">1.0</strong></label>
+          <input type="range" id="rate" min="0.5" max="2" step="0.1" value="1">
+        </div>
+        <div class="group">
+          <label for="pitch">Pitch: <strong id="pitchVal">1.0</strong></label>
+          <input type="range" id="pitch" min="0" max="2" step="0.1" value="1">
+        </div>
+        <div class="group">
+          <label for="volume">Volume: <strong id="volumeVal">1.0</strong></label>
+          <input type="range" id="volume" min="0" max="1" step="0.1" value="1">
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <div>
+        <span class="pill">Shortcuts: <kbd>Ctrl</kbd>+<kbd>Enter</kbd> Speak • <kbd>Ctrl</kbd>+<kbd>P</kbd> Pause • <kbd>Ctrl</kbd>+<kbd>R</kbd> Resume • <kbd>Esc</kbd> Stop</span>
+      </div>
+      <div class="warn">Note: Available voices depend on your device & browser.</div>
+    </footer>
+  </div>
+
+  <script>
+    // --- Utilities & State ---
+    const el = id => document.getElementById(id);
+    const textEl = el('text');
+    const voiceSelect = el('voiceSelect');
+    const langFilter = el('langFilter');
+    const rate = el('rate'), pitch = el('pitch'), volume = el('volume');
+    const rateVal = el('rateVal'), pitchVal = el('pitchVal'), volumeVal = el('volumeVal');
+    const charCount = el('charCount'), wordCount = el('wordCount');
+
+    let voices = [];
+    let currentUtterance = null;
+
+    // Persist settings
+    const SETTINGS_KEY = 'tts_settings_v1';
+    function saveSettings(){
+      const data = {
+        voiceName: voiceSelect.value,
+        langFilter: langFilter.value,
+        rate: rate.value, pitch: pitch.value, volume: volume.value,
+        text: textEl.value.slice(0, 5000) // keep it light
+      };
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(data));
+    }
+    function loadSettings(){
+      try{
+        const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+        if(s.text) textEl.value = s.text;
+        if(s.langFilter) langFilter.value = s.langFilter;
+        if(s.rate) rate.value = s.rate;
+        if(s.pitch) pitch.value = s.pitch;
+        if(s.volume) volume.value = s.volume;
+        rateVal.textContent = Number(rate.value).toFixed(1);
+        pitchVal.textContent = Number(pitch.value).toFixed(1);
+        volumeVal.textContent = Number(volume.value).toFixed(1);
+      }catch(e){}
+      updateCounts();
+    }
+
+    // Character & word count
+    function updateCounts(){
+      const t = textEl.value;
+      charCount.textContent = t.length;
+      const words = t.trim().split(/\s+/).filter(Boolean);
+      wordCount.textContent = words.length;
+      saveSettings();
+    }
+    textEl.addEventListener('input', updateCounts);
+
+    // Populate language filter based on voices list
+    function populateLangs(list){
+      const langs = Array.from(new Set(list.map(v => v.lang))).sort((a,b)=>a.localeCompare(b));
+      const selVal = langFilter.value;
+      langFilter.innerHTML = '<option value="all">All languages</option>' +
+        langs.map(l => `<option value="${l}">${l}</option>`).join('');
+      if([...langFilter.options].some(o => o.value === selVal)) langFilter.value = selVal;
+    }
+
+    // Populate voices
+    function populateVoices(){
+      voices = window.speechSynthesis.getVoices().sort((a,b)=> a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
+      if(!voices.length) return;
+      populateLangs(voices);
+      const filter = langFilter.value;
+      const filtered = filter === 'all' ? voices : voices.filter(v => v.lang === filter);
+
+      const prev = voiceSelect.value;
+      voiceSelect.innerHTML = filtered.map(v => 
+        `<option value="${v.name}">${v.name} — ${v.lang}${v.default ? ' (default)' : ''}</option>`
+      ).join('') || '<option>No voices available</option>';
+
+      // Try restore previous voice
+      if([...voiceSelect.options].some(o => o.value === prev)) voiceSelect.value = prev;
+      saveSettings();
+    }
+
+    // Voices may load asynchronously
+    if ('speechSynthesis' in window) {
+      loadSettings();
+      populateVoices();
+      window.speechSynthesis.onvoiceschanged = () => {
+        populateVoices();
+        // after voices load, try select saved voice
+        try{
+          const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+          if(s.voiceName && [...voiceSelect.options].some(o => o.value === s.voiceName)){
+            voiceSelect.value = s.voiceName;
+          }
+        }catch(e){}
+      };
+    } else {
+      alert('Sorry, your browser does not support speech synthesis.');
+    }
+
+    langFilter.addEventListener('change', populateVoices);
+    voiceSelect.addEventListener('change', saveSettings);
+    [rate, pitch, volume].forEach((r) => {
+      r.addEventListener('input', () => {
+        rateVal.textContent = Number(rate.value).toFixed(1);
+        pitchVal.textContent = Number(pitch.value).toFixed(1);
+        volumeVal.textContent = Number(volume.value).toFixed(1);
+        saveSettings();
+      });
+    });
+
+    // --- TTS Controls ---
+    function getSelectedVoice(){
+      const name = voiceSelect.value;
+      return voices.find(v => v.name === name) || voices.find(v => v.default) || voices[0];
+    }
+
+    function speak(text){
+      stop(); // ensure queue is clear
+      if(!text.trim()) return;
+      const u = new SpeechSynthesisUtterance(text);
+      const v = getSelectedVoice();
+      if(v) u.voice = v;
+      u.rate = parseFloat(rate.value);
+      u.pitch = parseFloat(pitch.value);
+      u.volume = parseFloat(volume.value);
+      u.onend = () => { currentUtterance = null; };
+      u.onerror = (e) => { console.error('Speech error:', e); currentUtterance = null; };
+      currentUtterance = u;
+      window.speechSynthesis.speak(u);
+    }
+
+    function pause(){ if(window.speechSynthesis.speaking && !window.speechSynthesis.paused) window.speechSynthesis.pause(); }
+    function resume(){ if(window.speechSynthesis.paused) window.speechSynthesis.resume(); }
+    function stop(){ window.speechSynthesis.cancel(); currentUtterance = null; }
+
+    // Buttons
+    document.getElementById('speakBtn').addEventListener('click', () => speak(textEl.value));
+    document.getElementById('pauseBtn').addEventListener('click', pause);
+    document.getElementById('resumeBtn').addEventListener('click', resume);
+    document.getElementById('stopBtn').addEventListener('click', stop);
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if(e.ctrlKey && e.key === 'Enter'){ e.preventDefault(); speak(textEl.value); }
+      if(e.ctrlKey && (e.key.toLowerCase() === 'p')){ e.preventDefault(); pause(); }
+      if(e.ctrlKey && (e.key.toLowerCase() === 'r')){ e.preventDefault(); resume(); }
+      if(e.key === 'Escape'){ e.preventDefault(); stop(); }
+    });
+
+    // Mobile autoplay hint: require a user gesture before first speak
+    document.addEventListener('click', () => {
+      // no-op; first user interaction satisfies autoplay policies
+    }, { once:true });
+  </script>
+</body>
+</html>
